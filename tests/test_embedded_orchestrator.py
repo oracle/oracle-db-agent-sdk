@@ -136,7 +136,7 @@ def install_runner(monkeypatch, actions):
     runner = GraphRunner(actions)
     submissions = []
 
-    def submit(connection, *, agent_spec_json, inputs_json):
+    def submit(connection, *, agent_spec_json, inputs_json, include_traces):
         submissions.append(agent_spec_json)
         graph = AgentSpecDeserializer().from_json(agent_spec_json)
         inputs = {item["name"]: item["value"] for item in json.loads(inputs_json)}

@@ -1,16 +1,18 @@
-# Oracle Database Agent SDK
+<a id="oracle-database-agent-sdk"></a>
 
-**Build AI agents and workflows on Oracle Database — from Python.**
+# ![Oracle Database Agent SDK](assets/sdk-header.svg?raw=true)
 
-Define agent behavior, choose tools, and connect steps through a simple Python
-API. Oracle Database runs the agent steps and tool calls through your
-application's connection.
+[![PyPI version](https://img.shields.io/pypi/v/oracle-db-agent-sdk)](https://pypi.org/project/oracle-db-agent-sdk/)
+[![Supported Python versions](https://img.shields.io/pypi/pyversions/oracle-db-agent-sdk)](https://pypi.org/project/oracle-db-agent-sdk/)
+[![SDK documentation](https://img.shields.io/badge/docs-Oracle-blue)](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk.html)
 
-[Why this SDK?](#why-this-sdk) · [Quickstart](#quickstart) ·
-[Examples](#examples) · [Documentation](#documentation) ·
-[Contributing](#contributing)
+Build AI agents and workflows in Python and run them in Oracle AI Database Agent
+Engine. Use PL/SQL tools to work with your enterprise data through your
+application’s database connection.
 
----
+[Why this SDK?](#-why-oracle-database-agent-sdk) · [Quickstart](#-quickstart-explain-an-order-using-database-data) ·
+[Examples](#-see-what-you-can-build) · [Documentation](#-documentation) ·
+[Contributing](#-contributing)
 
 <a id="why-this-sdk"></a>
 
@@ -30,23 +32,26 @@ Define agents and workflows in Python. The SDK uses AgentSpec to describe agents
 and workflow steps for execution in Oracle Database through your application's
 connection.
 
-Call `execute()` to run the entire workflow in Oracle Database. See the
-[API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html)
-for execution details.
+![The Python SDK sends an AgentSpec workflow and inputs to Agent Engine, which runs PL/SQL tools in the database and exchanges messages with the model endpoint.](assets/model_diag.png?raw=true)
 
----
+Messages sent to the configured model provider can include workflow inputs and
+data returned by PL/SQL tools.
+
+Call `execute()` to run the entire workflow in Oracle Database. See the
+[API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html)
+for execution details.
 
 <a id="quickstart"></a>
 
-## 🚀 Quickstart: Build an AI Agent with Python
+## 🚀 Quickstart: Explain an order using database data
 
 ### Requirements
 
 - **Python:** 3.10–3.14.
-- **Oracle Database:** access to `DBMS_AI_AGENT.EXECUTE_IMMEDIATE` and permission
-  to run agent workflows. Ask your database administrator to confirm availability.
-- **LLM access:** a database-supported provider and model, an endpoint reachable
-  from the database, and a database-managed credential when required.
+- **Oracle Database:** 23.26.4.2 or later, with access to
+  `DBMS_AI_AGENT.EXECUTE_IMMEDIATE` and permission to run agent workflows.
+- **LLM access:** a [database-supported provider](https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/utl_to_generate_text-dbms_vector_chain.html)
+  and model, an endpoint reachable from the database, and a database-managed credential when required.
 
 ### Installation
 
@@ -67,11 +72,32 @@ with the virtual environment activated:
 python -m pip install .
 ```
 
-### Build and run your first agent
+### Look up an order and explain its status
+
+Give the workflow an order ID. Agent Engine calls `ORDER_SERVICE.GET_STATUS` to
+read the shipped and backordered quantities, then sends that status to the model
+for a customer reply. The sample data makes it easy to check the answer.
+
+[Follow the order-support walkthrough](examples/order_support.md) to create the
+sample table and PL/SQL procedure and configure your connection and model. Run
+the following command from the repository root.
+
+```sh
+python -m examples.run order-support --order-id ORDER-101
+```
+
+For `ORDER-101`, the table contains one shipped item and one backordered item.
+A typical reply looks like this.
+
+```json
+{"answer": "One of your items has shipped, and the other is on backorder."}
+```
+
+### Build a standalone support agent
 
 This example uses OpenAI and an existing database credential named
 `OPENAI_CREDENTIAL`. See
-[configuration and credential setup](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/quickstart-build-an-ai-agent-with-python.html)
+[configuration and credential setup](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/quickstart-build-an-ai-agent-with-python.html)
 to prepare the credential or use another provider.
 
 Replace the connection placeholders with your database settings:
@@ -114,18 +140,14 @@ finally:
 
 The script prints the full database response. `execute()` preserves the database
 response structure, so check it before accessing fields. See
-[result types](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html) and
-[inspecting the result](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/quickstart-build-an-ai-agent-with-python.html).
+[result types](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html#GUID-968BF807-6079-4023-BE0C-153B2F6DC93B) and
+[inspecting the result](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/quickstart-build-an-ai-agent-with-python.html#GUID-FF5DBAE5-76F9-4552-B278-FB15F8F2C696).
 
-[Read the full quickstart →](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/quickstart-build-an-ai-agent-with-python.html)
-
----
+[Read the full quickstart →](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/quickstart-build-an-ai-agent-with-python.html)
 
 <a id="examples"></a>
 
 ## 🧩 See what you can build
-
-Choose a task to explore in the examples below.
 
 ### Order support
 
@@ -157,19 +179,23 @@ between steps. Reviews run in the database. The loop raises an error if review
 is still incomplete at its iteration limit.
 
 [View the loop example →](https://github.com/oracle/oracle-db-agent-sdk/blob/main/examples/loop_document_review.py) ·
-[Learn about loops →](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html)
+[Learn about loops →](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html)
 
----
+### Support case orchestration
+
+Use an orchestrator to look up a support case’s status through PL/SQL, ask a
+specialist agent to assess the case, and combine the findings into a customer
+response.
+
+[View the orchestrator example →](https://github.com/oracle/oracle-db-agent-sdk/blob/main/examples/orchestrator_case_support.py)
 
 <a id="documentation"></a>
 
 ## 📚 Documentation
 
-- **[Getting started](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/quickstart-build-an-ai-agent-with-python.html)** — install, configure, and run your first agent.
-- **[Python API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html)** — look up functions, parameters, and errors.
+- **[Getting started](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/quickstart-build-an-ai-agent-with-python.html)** — install, configure, and run your first agent.
+- **[Python API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html)** — look up functions, parameters, and errors.
 - **[Workflow examples](https://github.com/oracle/oracle-db-agent-sdk/tree/main/examples)** — explore the included workflows.
-
----
 
 <a id="contributing"></a>
 

@@ -215,6 +215,37 @@ def test_fixed_feedback(connection, resources, body, initial, bound, expected, c
     assert count_events(connection, resources) == calls
 
 
+def test_fixed_feedback_with_traces(connection, resources, body):
+    run = execute(
+        connection=connection,
+        workflow=repeated(body, 1),
+        inputs=values(target=1),
+        include_traces=True,
+    )
+    assert run.result == values(counter=1, target=1, done="Y")
+    assert run.traces["version"] == 1
+    [root] = run.traces["roots"]
+    assert (root["component_type"], root["node_name"]) == ("Flow", "fixed-repeat")
+    start, inputs, outputs, end = root["events"]
+    assert (start["type"], start["phase"]) == ("component_lifecycle", "start")
+    assert (end["type"], end["phase"]) == ("component_lifecycle", "end")
+    assert (inputs["type"], inputs["phase"]) == ("component_state", "inputs")
+    assert inputs["io"] == values(target=1)
+    assert (outputs["type"], outputs["phase"]) == ("component_state", "outputs")
+    assert {key: outputs["io"][key] for key in run.result} == run.result
+
+    [iteration] = [node for node in root["children"] if node["component_type"] == "FlowNode"]
+    [body_flow] = iteration["children"]
+    assert body_flow["node_name"] == "loop-body"
+    step, rename = [node for node in body_flow["children"] if node["component_type"] == "ToolNode"]
+    step_output = next(event["io"] for event in step["events"] if event["phase"] == "outputs")
+    rename_input = next(event["io"] for event in rename["events"] if event["phase"] == "inputs")
+    assert (
+        step_output == rename_input == {f"next_{key}": value for key, value in run.result.items()}
+    )
+    assert count_events(connection, resources) == 1
+
+
 def test_bound_prevents_an_extra_body_execution(connection, resources, body):
     with pytest.raises(LoopExecutionError, match="iteration limit"):
         execute(connection=connection, workflow=repeated(body, 1), inputs=values(target=2))
@@ -315,7 +346,7 @@ def capture_calls(monkeypatch, request):
     original = sdk_executor.execute_immediate
     calls = []
 
-    def observed(connection, *, agent_spec_json, inputs_json):
+    def observed(connection, *, agent_spec_json, inputs_json, **options):
         assert "agent_sql_pattern_loop" not in agent_spec_json
         assert "loop_gate_id" not in agent_spec_json
         before = time.perf_counter()
@@ -324,8 +355,11 @@ def capture_calls(monkeypatch, request):
         record = {"bytes": len(agent_spec_json.encode()), "inputs": json.loads(inputs_json)}
         calls.append(record)
         try:
-            result = original(connection, agent_spec_json=agent_spec_json, inputs_json=inputs_json)
-            record["result"] = json.loads(result) if result else None
+            result = original(
+                connection, agent_spec_json=agent_spec_json, inputs_json=inputs_json, **options
+            )
+            output = result[0] if options.get("include_traces") else result
+            record["result"] = json.loads(output) if output else None
             return result
         except Exception as exc:
             record["error_type"] = type(exc).__name__

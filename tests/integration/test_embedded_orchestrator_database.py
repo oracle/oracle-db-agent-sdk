@@ -166,15 +166,16 @@ def evidence(connection, resources, monkeypatch, request, tmp_path):
     original = sdk_executor.execute_immediate
     submissions = []
 
-    def observed(conn, *, agent_spec_json, inputs_json):
+    def observed(conn, *, agent_spec_json, inputs_json, **options):
         submissions.append(agent_spec_json)
         (root / "agentspec.json").write_text(agent_spec_json)
         (root / "inputs.json").write_text(inputs_json)
         (root / "submission.sha256").write_text(
             hashlib.sha256(agent_spec_json.encode()).hexdigest()
         )
-        raw = original(conn, agent_spec_json=agent_spec_json, inputs_json=inputs_json)
-        (root / "raw-response.json").write_text(raw if isinstance(raw, str) else "null")
+        raw = original(conn, agent_spec_json=agent_spec_json, inputs_json=inputs_json, **options)
+        output = raw[0] if options.get("include_traces") else raw
+        (root / "raw-response.json").write_text(output if isinstance(output, str) else "null")
         return raw
 
     monkeypatch.setattr(sdk_executor, "execute_immediate", observed)

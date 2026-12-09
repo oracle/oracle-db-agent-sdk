@@ -15,6 +15,15 @@ BEGIN
   );
 END;"""
 
+EXECUTE_IMMEDIATE_WITH_TRACES_PLSQL: Final[str] = """\
+BEGIN
+  :result := DBMS_AI_AGENT.EXECUTE_IMMEDIATE(
+      :agent_spec,
+      :inputs,
+      traces => :traces
+  );
+END;"""
+
 CREATE_CREDENTIAL_PLSQL: Final[str] = """\
 BEGIN
   DBMS_VECTOR_CHAIN.CREATE_CREDENTIAL(

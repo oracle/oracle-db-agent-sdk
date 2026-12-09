@@ -5,9 +5,7 @@
 
 """Review a document with bounded iteration executed inside the database.
 
-Before calling run_document_review(), replace the illustrative model and endpoint,
-provision REVIEW_LLM_CREDENTIAL, and grant the required body execution privileges.
-The caller supplies the connection. Importing this module does not execute the workflow.
+See examples/README.md for configuration and the command to run this workflow.
 """
 
 from __future__ import annotations
@@ -16,7 +14,8 @@ from collections.abc import Mapping
 
 import oracledb
 
-from oracle_db_agent_sdk import JSONValue, execute, llm_config, llm_node, loop
+from examples.settings import example_model
+from oracle_db_agent_sdk import JSONValue, execute, llm_node, loop
 
 
 def run_document_review(
@@ -43,12 +42,7 @@ def run_document_review(
     state_fields = {"task": "string", "draft": "string", "done": "string"}
     review_step = llm_node(
         name="review_step",
-        llm=llm_config(
-            provider="openai",
-            model_id="gpt-5",
-            url="https://LLM_URL",
-            credential_name="REVIEW_LLM_CREDENTIAL",
-        ),
+        llm=example_model(),
         prompt=(
             "Review {{draft}} for task {{task}}. Previous completion flag: {{done}}. "
             "Improve the draft and set done to 'Y' if complete, else 'N'. "

@@ -7,15 +7,18 @@
 
 Use orchestrator() with agent_tool() when a coordinator needs to call sub-agents.
 
-Running this module constructs definitions only; it does not call a database or
-LLM. Before executing them, configure a supported provider/model, provision the
-named database credential, and supply the referenced PL/SQL tool procedure with
-the database agent engine's expected interface. Schema, package, credential, and
-provider settings here are illustrative, not resources created by this example.
+See examples/README.md to run the calculator against the database.
 """
 
+from collections.abc import Mapping
+
+import oracledb
+
+from examples.settings import example_model
 from oracle_db_agent_sdk import (
+    JSONValue,
     agent,
+    execute,
     llm_config,
     llm_node,
     plsql_tool,
@@ -32,7 +35,6 @@ database_llm = llm_config(
 add_numbers = plsql_tool(
     name="add_numbers",
     description="Add two numbers and return their sum.",
-    schema="APP_USER",
     package="MATH_PACKAGE",
     procedure="ADD_NUMBERS",
     inputs={"left": "number", "right": "number"},
@@ -52,12 +54,23 @@ summarize_step = llm_node(
     outputs={"answer": "string"},
 )
 
-calculator = agent(
-    name="calculator",
-    description="Perform calculations using database tools.",
-    llm=database_llm,
-    instruction="Use add_numbers to add {{left}} and {{right}}.",
-    tools=[add_numbers],
-    inputs={"left": "number", "right": "number"},
-    outputs={"sum": "number"},
-)
+
+def build_calculator(model):
+    """Build the calculator with the selected database model configuration."""
+    return agent(
+        name="calculator",
+        description="Perform calculations using database tools.",
+        llm=model,
+        instruction="Use add_numbers to add {{left}} and {{right}}.",
+        tools=[add_numbers],
+        inputs={"left": "number", "right": "number"},
+        outputs={"sum": "number"},
+    )
+
+
+calculator = build_calculator(database_llm)
+
+
+def run_calculator(connection: oracledb.Connection, inputs: Mapping[str, JSONValue]) -> JSONValue:
+    """Run the calculator in the schema containing MATH_PACKAGE."""
+    return execute(connection=connection, workflow=build_calculator(example_model()), inputs=inputs)

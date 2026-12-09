@@ -24,12 +24,59 @@ from oracle_db_agent_sdk import (
 )
 from oracle_db_agent_sdk._wrappers import _unwrap_executable
 
+from ._fakes import FakeConnection, FakeCursor, FakeLob
+
 
 def test_public_execute_api_accepts_workflow_not_serialized_json() -> None:
     parameters = inspect.signature(execute).parameters
 
-    assert list(parameters) == ["connection", "workflow", "inputs"]
+    assert list(parameters) == ["connection", "workflow", "inputs", "include_traces"]
+    assert parameters["include_traces"].default is False
     assert not hasattr(oracle_db_agent_sdk, "serialize")
+
+
+def test_execute_with_traces_reads_both_clobs_in_one_call(make_agent):
+    trace = FakeLob(json.dumps({"steps": [{"output": "café" * 10000}]}))
+    cursor = FakeCursor(result=FakeLob("null"), traces=trace)
+    run = execute(
+        connection=FakeConnection(cursor),
+        workflow=make_agent("support"),
+        inputs={},
+        include_traces=True,
+    )
+    assert isinstance(run, oracle_db_agent_sdk.ExecutionResult)
+    assert run.result is None
+    assert run.traces == {"steps": [{"output": "café" * 10000}]}
+    [(statement, bindings)] = cursor.executions
+    assert "traces => :traces" in statement
+    assert bindings["traces"].database_type == bindings["result"].database_type
+    assert cursor.closed and trace.read_called
+
+
+@pytest.mark.parametrize("trace", [None, "", "invalid", b"{}", "[NaN]"])
+def test_execute_rejects_invalid_trace(make_agent, trace):
+    cursor = FakeCursor(result="{}", traces=trace)
+    with pytest.raises(InvalidDatabaseResponseError, match="execution trace"):
+        execute(
+            connection=FakeConnection(cursor),
+            workflow=make_agent("support"),
+            inputs={},
+            include_traces=True,
+        )
+    assert cursor.closed
+
+
+def test_trace_read_failure_reports_completed_execution(make_agent):
+    cursor = FakeCursor(result="{}", traces=FakeLob(error=RuntimeError("read failed")))
+    with pytest.raises(DatabaseExecutionError, match="execution completed"):
+        execute(
+            connection=FakeConnection(cursor),
+            workflow=make_agent("support"),
+            inputs={},
+            include_traces=True,
+        )
+    assert len(cursor.executions) == 1
+    assert cursor.closed
 
 
 def test_execute_serializes_workflow_and_inputs(make_agent, monkeypatch) -> None:
@@ -41,7 +88,7 @@ def test_execute_serializes_workflow_and_inputs(make_agent, monkeypatch) -> None
         captured["workflow"] = value
         return source_json
 
-    def fake_execute_immediate(connection, *, agent_spec_json, inputs_json):
+    def fake_execute_immediate(connection, *, agent_spec_json, inputs_json, include_traces):
         captured.update(
             connection=connection,
             agent_spec_json=agent_spec_json,
@@ -78,7 +125,7 @@ def test_execute_serializes_each_named_input_as_database_record(
 ) -> None:
     captured = {}
 
-    def fake_execute_immediate(connection, *, agent_spec_json, inputs_json):
+    def fake_execute_immediate(connection, *, agent_spec_json, inputs_json, include_traces):
         captured["inputs_json"] = inputs_json
         return "null"
 

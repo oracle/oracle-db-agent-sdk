@@ -69,7 +69,7 @@ def test_shared_model_executes_in_parallel(connection, monkeypatch, kind, shape)
         folder.mkdir(parents=True, exist_ok=True)
         original = sdk_executor.execute_immediate
 
-        def observed(conn, *, agent_spec_json, inputs_json):
+        def observed(conn, *, agent_spec_json, inputs_json, **options):
             (folder / "agentspec.json").write_text(agent_spec_json)
             (folder / "inputs.json").write_text(inputs_json)
             (folder / "submission.json").write_text(
@@ -79,8 +79,11 @@ def test_shared_model_executes_in_parallel(connection, monkeypatch, kind, shape)
                     }
                 )
             )
-            raw = original(conn, agent_spec_json=agent_spec_json, inputs_json=inputs_json)
-            (folder / "response.json").write_text(raw if isinstance(raw, str) else "null")
+            raw = original(
+                conn, agent_spec_json=agent_spec_json, inputs_json=inputs_json, **options
+            )
+            output = raw[0] if options.get("include_traces") else raw
+            (folder / "response.json").write_text(output if isinstance(output, str) else "null")
             return raw
 
         monkeypatch.setattr(sdk_executor, "execute_immediate", observed)

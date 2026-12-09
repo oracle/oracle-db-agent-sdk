@@ -5,10 +5,7 @@
 
 """Coordinate a case-status lookup and an embedded Python-defined specialist.
 
-Before calling run_case_support(), replace the illustrative model and endpoint,
-provision SUPPORT_LLM_CREDENTIAL, and provide APP_USER.CASE_SERVICE.GET_STATUS
-with the declared interface. The specialist is included in the workflow. The caller
-supplies the connection; importing this module does not execute the workflow.
+See examples/README.md for configuration and the command to run this workflow.
 """
 
 from __future__ import annotations
@@ -17,12 +14,12 @@ from collections.abc import Mapping
 
 import oracledb
 
+from examples.settings import example_model
 from oracle_db_agent_sdk import (
     JSONValue,
     agent,
     agent_tool,
     execute,
-    llm_config,
     orchestrator,
     plsql_tool,
 )
@@ -45,18 +42,12 @@ def run_case_support(connection: oracledb.Connection, inputs: Mapping[str, JSONV
     lookup = plsql_tool(
         name="lookup_case",
         description="Look up a support case's current status.",
-        schema="APP_USER",
         package="CASE_SERVICE",
         procedure="GET_STATUS",
         inputs={"case_id": "string"},
         outputs={"status": "string"},
     )
-    support_llm = llm_config(
-        provider="openai",
-        model_id="gpt-5.4",
-        url="https://LLM_URL",
-        credential_name="SUPPORT_LLM_CREDENTIAL",
-    )
+    support_llm = example_model()
     specialist = agent(
         name="case_specialist",
         llm=support_llm,

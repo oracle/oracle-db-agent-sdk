@@ -1,7 +1,8 @@
 include LICENSE.txt NOTICE.txt THIRD_PARTY_LICENSE.txt
 include README.md CHANGELOG.rst SECURITY.md pyproject.toml
+include assets/model_diag.png assets/sdk-header.svg
 recursive-include src/oracle_db_agent_sdk *.py py.typed
-recursive-include examples *.py
+recursive-include examples *.py *.md *.sql
 recursive-include tests *.py
 
 # Documentation sources, release automation, and its tests stay in the repository.
