@@ -86,6 +86,7 @@ class FakeCursor:
         self,
         *,
         result: Any = None,
+        traces: Any = None,
         error: Exception | None = None,
         close_error: Exception | None = None,
         var_error_on: int | None = None,
@@ -94,6 +95,7 @@ class FakeCursor:
         bind_error: Exception | None = None,
     ) -> None:
         self.result = result
+        self.traces = traces
         self.error = error
         self.close_error = close_error
         self.var_error_on = var_error_on
@@ -120,7 +122,7 @@ class FakeCursor:
         """Record a call and populate its result bind without executing SQL."""
         self.executions.append((statement, bindings))
         for name, variable in bindings.items():
-            if name != "result" and isinstance(variable, FakeVar):
+            if name not in ("result", "traces") and isinstance(variable, FakeVar):
                 assert isinstance(variable.value, FakeLob)
                 assert not variable.value.closed
         if self.error is not None:
@@ -130,6 +132,8 @@ class FakeCursor:
             # Simulate a database OUT bind, not a user call to CLOB setvalue().
             # Result fixtures intentionally include invalid and plain-text values.
             result.value = self.result
+        if "traces" in bindings:
+            bindings["traces"].value = self.traces
 
     def close(self) -> None:
         """Record attempted cleanup, including when a cleanup error is configured."""

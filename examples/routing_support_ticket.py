@@ -5,9 +5,7 @@
 
 """Demonstrate ticket classification followed by one support destination.
 
-Before calling run_support_ticket(), replace the illustrative LLM endpoint and
-model settings and provision SUPPORT_LLM_CREDENTIAL. The caller supplies an open
-database connection; importing this module does not execute the workflow.
+See examples/README.md for configuration and the command to run this workflow.
 """
 
 from __future__ import annotations
@@ -16,7 +14,8 @@ from collections.abc import Mapping
 
 import oracledb
 
-from oracle_db_agent_sdk import JSONValue, execute, llm_config, llm_node, routing
+from examples.settings import example_model
+from oracle_db_agent_sdk import JSONValue, execute, llm_node, routing
 
 
 def run_support_ticket(
@@ -40,12 +39,7 @@ def run_support_ticket(
     Unmatched classifications use the general-support branch. Connection closure
     and transaction control remain the caller's responsibility.
     """
-    support_llm = llm_config(
-        provider="openai",
-        model_id="gpt-5",
-        url="https://LLM_URL",
-        credential_name="SUPPORT_LLM_CREDENTIAL",
-    )
+    support_llm = example_model()
     classify_ticket = llm_node(
         name="classify_ticket",
         llm=support_llm,

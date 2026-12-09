@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
-from typing import cast
+from dataclasses import dataclass
+from typing import Literal, cast, overload
 
 import oracledb
 
@@ -74,12 +75,51 @@ def _serialize_inputs(inputs: Mapping[str, JSONValue]) -> str:
         raise InputSerializationError("Execution inputs are not JSON serializable.") from None
 
 
+@dataclass(frozen=True)
+class ExecutionResult:
+    """Workflow result and structured database traces from the same execution."""
+
+    result: JSONValue
+    traces: JSONValue
+
+
+@overload
 def execute(
     *,
     connection: oracledb.Connection,
     workflow: Executable,
     inputs: Mapping[str, JSONValue],
-) -> JSONValue:
+    include_traces: Literal[False] = False,
+) -> JSONValue: ...
+
+
+@overload
+def execute(
+    *,
+    connection: oracledb.Connection,
+    workflow: Executable,
+    inputs: Mapping[str, JSONValue],
+    include_traces: Literal[True],
+) -> ExecutionResult: ...
+
+
+@overload
+def execute(
+    *,
+    connection: oracledb.Connection,
+    workflow: Executable,
+    inputs: Mapping[str, JSONValue],
+    include_traces: bool,
+) -> JSONValue | ExecutionResult: ...
+
+
+def execute(
+    *,
+    connection: oracledb.Connection,
+    workflow: Executable,
+    inputs: Mapping[str, JSONValue],
+    include_traces: bool = False,
+) -> JSONValue | ExecutionResult:
     """Execute a workflow using a caller-owned Oracle Database connection.
 
     Runs the supplied workflow in the database and returns its response as a
@@ -106,12 +146,16 @@ def execute(
         Supply the inputs declared by the workflow; non-finite input numbers
         such as NaN and infinity are rejected. A loop takes its body's named fields directly.
     :type inputs: Mapping[str, JSONValue]
+    :param include_traces: Return an ExecutionResult with the workflow result and
+        decoded database traces when true. Defaults to false.
+    :type include_traces: bool
 
     Returns:
         ``JSONValue`` containing the decoded database response: an object, array,
         string, number, boolean, or ``None`` for JSON null. Ordinary workflows
         return the decoded database response unchanged, including the final named
-        state fields of a loop.
+        state fields of a loop. With tracing enabled, returns an ``ExecutionResult``
+        containing this value and the decoded trace.
 
     Raises:
         BuildingBlockError: The workflow is not an SDK-owned executable.
@@ -128,12 +172,15 @@ def execute(
     agent_spec_json = _serialize_workflow(workflow)
     inputs_json = _serialize_inputs(inputs)
 
-    raw_result = execute_immediate(
+    response = execute_immediate(
         connection,
         agent_spec_json=agent_spec_json,
         inputs_json=inputs_json,
+        include_traces=include_traces,
     )
-    result = _decode_response(raw_result)
+    if include_traces:
+        response, raw_traces = response
+    result = _decode_response(response)
     field = status_field(component)
     if field is not None:
         completion = result.get(field) if isinstance(result, dict) else None
@@ -153,16 +200,18 @@ def execute(
             raise LoopExecutionError("Loop iteration limit reached before completion.")
         if result[field] == "orchestrator_invalid_action":
             raise OrchestrationExecutionError("Orchestrator selected an unknown capability.")
-        return {key: value for key, value in result.items() if key != field}
+        result = {key: value for key, value in result.items() if key != field}
+    if include_traces:
+        return ExecutionResult(result, _decode_response(raw_traces, description="execution trace"))
     return result
 
 
-def _decode_response(raw_result: object) -> JSONValue:
+def _decode_response(raw_result: object, *, description: str = "agent response") -> JSONValue:
     """Decode the result of one completed database execution."""
     if raw_result is None or (isinstance(raw_result, str) and not raw_result.strip()):
-        raise InvalidDatabaseResponseError("Database returned no agent response.")
+        raise InvalidDatabaseResponseError(f"Database returned no {description}.")
     if not isinstance(raw_result, str):
-        raise InvalidDatabaseResponseError("Database agent response must be JSON text.")
+        raise InvalidDatabaseResponseError(f"Database {description} must be JSON text.")
 
     try:
         return cast(
@@ -174,4 +223,4 @@ def _decode_response(raw_result: object) -> JSONValue:
             ),
         )
     except (json.JSONDecodeError, ValueError, RecursionError):
-        raise InvalidDatabaseResponseError("Database agent response is not valid JSON.") from None
+        raise InvalidDatabaseResponseError(f"Database {description} is not valid JSON.") from None

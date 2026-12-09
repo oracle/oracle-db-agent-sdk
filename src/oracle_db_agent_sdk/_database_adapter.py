@@ -14,6 +14,7 @@ import oracledb
 from ._plsql import (
     CREATE_CREDENTIAL_PLSQL,
     EXECUTE_IMMEDIATE_PLSQL,
+    EXECUTE_IMMEDIATE_WITH_TRACES_PLSQL,
 )
 from .exceptions import (
     CredentialCreationError,
@@ -82,6 +83,7 @@ def execute_immediate(
     *,
     agent_spec_json: str,
     inputs_json: str,
+    include_traces: bool = False,
 ) -> Any:
     """Execute bound AgentSpec JSON and read the response before closing the cursor.
 
@@ -100,19 +102,22 @@ def execute_immediate(
         agent_spec_clob = _clob_bind(connection, cursor, agent_spec_json, owned_lobs)
         inputs_clob = _clob_bind(connection, cursor, inputs_json, owned_lobs)
         result_clob = cursor.var(oracledb.DB_TYPE_CLOB)
-        cursor.execute(
-            EXECUTE_IMMEDIATE_PLSQL,
-            result=result_clob,
-            agent_spec=agent_spec_clob,
-            inputs=inputs_clob,
-        )
+        statement = EXECUTE_IMMEDIATE_PLSQL
+        bindings = {"result": result_clob, "agent_spec": agent_spec_clob, "inputs": inputs_clob}
+        if include_traces:
+            statement = EXECUTE_IMMEDIATE_WITH_TRACES_PLSQL
+            bindings["traces"] = cursor.var(oracledb.DB_TYPE_CLOB)
+        cursor.execute(statement, **bindings)
         database_call_completed = True
         database_result = _read_clob(result_clob.getvalue())
+        if include_traces:
+            database_result = database_result, _read_clob(bindings["traces"].getvalue())
     except Exception as exc:
         # Discard driver frames, which can retain temporary LOBs and input text.
         operation_error = exc.with_traceback(None)
     finally:
         cleanup_error = _close_sdk_resources(cursor, owned_lobs)
+        bindings = {}
         cursor = agent_spec_clob = inputs_clob = result_clob = None
 
     if operation_error is not None:

@@ -5,10 +5,7 @@
 
 """Demonstrate a PL/SQL lookup followed by an LLM explanation.
 
-Before calling run_order_support(), replace the illustrative LLM endpoint and
-model settings, provision SUPPORT_LLM_CREDENTIAL, and provide an accessible
-ORDER_SERVICE.GET_STATUS tool procedure. The caller supplies an open database
-connection; importing this module does not execute the workflow.
+Follow order_support.md to create the sample orders and call run_order_support().
 """
 
 from __future__ import annotations
@@ -17,10 +14,10 @@ from collections.abc import Mapping
 
 import oracledb
 
+from examples.settings import example_model
 from oracle_db_agent_sdk import (
     JSONValue,
     execute,
-    llm_config,
     llm_node,
     plsql_tool,
     sequential,
@@ -47,12 +44,7 @@ def run_order_support(
 
     Leaves connection closure and transaction control to the caller.
     """
-    support_llm = llm_config(
-        provider="openai",
-        model_id="gpt-5",
-        url="https://LLM_URL",
-        credential_name="SUPPORT_LLM_CREDENTIAL",
-    )
+    support_llm = example_model()
     lookup_order = tool_node(
         name="lookup_order",
         tool=plsql_tool(

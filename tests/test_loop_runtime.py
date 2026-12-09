@@ -103,7 +103,7 @@ def test_loop_and_compositions_submit_once_and_classify_final_status(monkeypatch
     before = deepcopy(inputs)
     payload = {"counter": 2, "done": "Y", "__sdk_loop_status_user": "keep"}
 
-    def run(c, *, agent_spec_json, inputs_json):
+    def run(c, *, agent_spec_json, inputs_json, include_traces):
         calls.append(c)
         graph = AgentSpecDeserializer().from_json(agent_spec_json)
         assert isinstance(graph, Flow)

@@ -29,7 +29,7 @@ API to build and run agents and workflows.
 - Execution: `execute`.
 - Credential setup: `create_api_key_credential`.
 - Values and errors: `JSONValue`, `OracleDBAgentsError`, and specific exceptions
-  listed in the [API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html).
+  listed in the [API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html).
 
 ## Capability Workflows
 
@@ -76,7 +76,8 @@ API to build and run agents and workflows.
 - Reference input fields in instructions and prompts with `{{field_name}}`.
 - Build workflows from objects returned by public SDK functions.
 - Inspect the returned Python value before accessing output fields. Ordinary
-  execution preserves the database response structure.
+  execution preserves the database response structure. Pass `include_traces=True`
+  to access the workflow result as `run.result` and its decoded traces as `run.traces`.
 - A loop returns its final named fields directly. Continued work after the
   iteration limit raises `LoopExecutionError`. Database execution failures raise
   `DatabaseExecutionError`; an absent database response raises
@@ -85,7 +86,7 @@ API to build and run agents and workflows.
   `OrchestrationExecutionError`, including inside enclosing compositions.
 - Manage connection closure and transactions in application code.
 - Validate external inputs and limit available tools and database privileges.
-  See [input and tool security](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html).
+  See [input and tool security](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html).
 
 ## Validation
 
@@ -97,14 +98,14 @@ API to build and run agents and workflows.
 ## Quick Start
 
 - Start with the complete agent example in [README.md](README.md#quickstart).
-- Use [Oracle quickstart](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/quickstart-build-an-ai-agent-with-python.html) for installation, model settings,
+- Use [Oracle quickstart](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/quickstart-build-an-ai-agent-with-python.html) for installation, model settings,
   and optional credential setup.
 - Adapt the complete example to the user's task. Keep imports and explanations
   focused on what is needed to run it.
 
 ## Workflow Pointers
 
-- [API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/oracle-database-agent-sdk/python-api-reference.html): signatures, parameters, results, and errors.
+- [API reference](https://docs.oracle.com/en/database/oracle/oracle-database/26/odbae/python-api-reference.html): signatures, parameters, results, and errors.
 - [Order support](examples/sequential_order_support.py): a procedure call followed
   by a model explanation.
 - [Claim review](examples/parallel_claim_review.py): independent review branches.

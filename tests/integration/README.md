@@ -1,4 +1,6 @@
-# Loop database tests
+# Database integration tests
+
+## Loop tests
 
 These tests run SDK loops on an agent-enabled database. Procedure invocation
 counts verify that loops repeat as requested and respect their configured limits.
@@ -32,3 +34,20 @@ The suite also checks two independent parallel loops, exhaustion before a step
 with different output fields, and Unicode feedback. Set
 `SDK_FIXED_LOOP_ARTIFACTS` to a directory to retain test results and call records.
 These artifacts contain test values only.
+
+## Model-backed tests
+
+The orchestrator and shared-model tests use a database-managed model credential.
+Use a model endpoint reachable from the database, including its parallel worker
+sessions. In a protected JSON file, supply the arguments for `llm_config`:
+`provider`, `model_id`, `url`, and `credential_name`. Use the credential name
+registered in your test database.
+
+To run all database integration tests from the repository root:
+
+```sh
+export SDK_FIXED_LOOP_CONNECTION_FILE=/path/to/protected-connection.json
+export SDK_ORCHESTRATOR_CONNECTION_FILE="$SDK_FIXED_LOOP_CONNECTION_FILE"
+export SDK_ORCHESTRATOR_MODEL_FILE=/path/to/protected-model.json
+python -m pytest -v tests/integration
+```

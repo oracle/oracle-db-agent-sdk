@@ -5,10 +5,7 @@
 
 """Demonstrate three independent claim-review branches in one workflow.
 
-Before calling run_claim_reviews(), replace the illustrative LLM endpoint and
-model settings and provision CLAIMS_LLM_CREDENTIAL. Use synthetic or appropriately
-authorized input data. The caller supplies an open database connection; importing
-this module does not execute the workflow. Runtime concurrency is database-managed.
+See examples/README.md for configuration and the command to run this workflow.
 """
 
 from __future__ import annotations
@@ -17,7 +14,8 @@ from collections.abc import Mapping
 
 import oracledb
 
-from oracle_db_agent_sdk import JSONValue, execute, llm_config, llm_node, parallel
+from examples.settings import example_model
+from oracle_db_agent_sdk import JSONValue, execute, llm_node, parallel
 
 
 def run_claim_reviews(
@@ -29,7 +27,7 @@ def run_claim_reviews(
     Args:
         connection: Open, caller-owned connection with database agent access.
         inputs: String values for ``claim_id``, ``medical_notes``,
-            ``policy_number``, and ``transaction_history``.
+            ``policy_number``, ``policy_excerpt``, and ``transaction_history``.
 
     Returns:
         The decoded database JSON response. The workflow declares distinct
@@ -42,12 +40,7 @@ def run_claim_reviews(
     fraud decision-making. It leaves connection and transaction control to the
     caller and does not guarantee a particular concurrency level or speedup.
     """
-    review_llm = llm_config(
-        provider="openai",
-        model_id="gpt-5",
-        url="https://LLM_URL",
-        credential_name="CLAIMS_LLM_CREDENTIAL",
-    )
+    review_llm = example_model()
     medical_review = llm_node(
         name="medical_review",
         llm=review_llm,
@@ -58,8 +51,18 @@ def run_claim_reviews(
     policy_review = llm_node(
         name="policy_review",
         llm=review_llm,
-        prompt="Review policy {{policy_number}} for claim {{claim_id}}.",
-        inputs={"claim_id": "string", "policy_number": "string"},
+        prompt=(
+            "Review policy {{policy_number}} for claim {{claim_id}}.\n"
+            "Policy excerpt: {{policy_excerpt}}\nMedical notes: {{medical_notes}}\n"
+            "Use only these facts. In two sentences identify the applicable rule "
+            "and say what information is missing."
+        ),
+        inputs={
+            "claim_id": "string",
+            "policy_number": "string",
+            "policy_excerpt": "string",
+            "medical_notes": "string",
+        },
         outputs={"policy_result": "string"},
     )
     fraud_review = llm_node(

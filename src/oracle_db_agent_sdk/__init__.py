@@ -27,7 +27,7 @@ from .exceptions import (
     OrchestrationExecutionError,
     PatternCompilationError,
 )
-from .executor import execute
+from .executor import ExecutionResult, execute
 from .patterns import loop, orchestrator, parallel, routing, sequential
 
 __all__ = [
@@ -37,6 +37,7 @@ __all__ = [
     "CredentialCreationError",
     "DatabaseCleanupError",
     "DatabaseExecutionError",
+    "ExecutionResult",
     "IncompatibleLoopContractError",
     "IncompatibleParallelContractError",
     "IncompatibleRoutingContractError",
